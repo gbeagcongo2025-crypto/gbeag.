@@ -544,6 +544,7 @@ table.bul-paie.impots th,table.bul-paie.impots td{padding:3px 7px;font-size:11.5
     <h2>Personnel</h2>
     <div class="page-actions">
       <button class="btn" onclick="openCarteModal()">🪪 Carte de visite</button>
+      <button class="btn" onclick="openBadgeModal()">🏷 Badges de service</button>
       <button class="btn" onclick="printPage('personnel')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V2h12v7"></path><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg> Imprimer</button>
       <button class="btn primary" onclick="openEmpModal()">+ Ajouter une personne</button>
     </div>
@@ -612,7 +613,7 @@ table.bul-paie.impots th,table.bul-paie.impots td{padding:3px 7px;font-size:11.5
       <button class="btn primary" onclick="openMsgModal()">+ Nouveau message</button>
     </div>
   </div>
-  <div id="zoneLiaisons"></div>
+
   <div class="pills" id="msgPills">
     <button class="pill active" data-f="recus">Reçus</button>
     <button class="pill" data-f="envoyes">Envoyés</button>
@@ -993,6 +994,7 @@ function appliquerMisesAJour(){
   if(!DB.majDispo20261202c) majDispo20261202c();
   if(!DB.majDispo20261202d) majDispo20261202d();
   if(!DB.majComptaFinale20261208) majComptaFinale20261208();
+  if(!DB.majInterv20261209) majInterv20261209();
 }
 // 08/12/2026 : clôture demandée par la direction. L'avis AMR012026000025 est déclaré payé ; le reçu de remboursement est de 490 000.
 function majComptaFinale20261208(){
@@ -1004,6 +1006,12 @@ function majComptaFinale20261208(){
   DB.budgetInterv=Object.assign(DB.budgetInterv||{},{recu:490000,autresBureau:127000,
     note:'Confirmé le 08/12/2026 : budget d’intervention de 500 000, dépassé. M. OUABARI a avancé 363 000 sur ses fonds propres et a été remboursé ; le reçu de 490 000 couvre ce remboursement, le surplus (127 000) allant à d’autres dépenses du bureau. Remboursement = transfert, non compté une seconde fois dans les dépenses.'});
   DB.majComptaFinale20261208=true;
+}
+// 09/12/2026 : les besoins de la villa NGANENI relèvent d'une intervention (Pointe-Noire) ; loyer, électricité, carburant et budget d'intervention sont ceux de Pointe-Noire
+function majInterv20261209(){
+  for(const b of DB.besoins||[])if(b.id==='doc-bes-mat'||b.id==='doc-bes-mo'){b.groupe='Interventions — Pointe-Noire';b.ville='Pointe-Noire';}
+  for(const c of DB.charges||[])if(['ch-loyer','ch-carburant','ch-elec','ch-interv'].includes(c.id))c.ville='Pointe-Noire';
+  DB.majInterv20261209=true;
 }
 // 02/12/2026 : à la demande de l'utilisateur, la ligne « Tine » (10 000) est retirée de l'état et des dépenses
 function majDispo20261202c(){
@@ -2163,7 +2171,7 @@ function lignesEtat(mk){
     if((b.date||'').slice(0,7)>mk)continue;
     if(b.prixAFaire&&!(b.qte*b.pu>0))continue;   // pas encore chiffré
     if(b.statut==='Acheté'&&!DB.compta.some(o=>o.ref===refEtat(mk,{id})))continue;
-    l.push({id,besoin:b.id,groupe:'Besoins ponctuels',lib:b.des,ville:'',cat:'interv',montant:b.qte*b.pu});
+    l.push({id,besoin:b.id,groupe:b.groupe||'Besoins ponctuels',lib:b.des,ville:b.ville||'',cat:'interv',montant:b.qte*b.pu});
   }
   for(const x of E.extra||[])l.push({...x,groupe:'Autres besoins du mois',extra:true});
   return l;
@@ -2779,7 +2787,7 @@ const ouvrirDehors=url=>window.open(url,'_blank','noopener');
 function renderLiaisons(){
   const z=document.getElementById('zoneLiaisons');if(!z||!currentUser)return;
   const dir=estDirectionConnectee(), lien=lienGroupe();
-  z.innerHTML=`<div class="card liaisons"><div><b>Liaisons de la société</b><div class="sub">Groupe WhatsApp · ${esc(ENT.email)}</div></div>
+  z.innerHTML='';return;z.innerHTML=`<div class="card liaisons"><div><b>Liaisons de la société</b><div class="sub">Groupe WhatsApp · ${esc(ENT.email)}</div></div>
     <div class="liaisons-b">
       ${lien?`<button class="btn primary" onclick="ouvrirGroupe()">💬 Ouvrir le groupe</button>`:dir?`<button class="btn primary" onclick="openLienGroupe()">💬 Ajouter le lien du groupe</button>`:`<span class="sub">Le lien du groupe n’est pas encore ajouté.</span>`}
       <button class="btn" onclick="ecrireSociete()">✉ Écrire à la société</button>
@@ -2959,7 +2967,7 @@ function carteVisite(empId){
       <div class="cv-tag">« ${ENT.slogan} »</div>
     </div></div>
     ${p?`<div class="cv-person"><b>${esc(p.nom)} ${esc(p.prenom||'')}</b><span>${esc(p.poste)}</span>${p.tel?'<i>Tél. '+esc(p.tel)+'</i>':''}${p.email?'<i>'+esc(p.email)+'</i>':''}</div>`:''}
-    <div class="cv-contact"><b>BZV :</b> 04, Rue de Reims, Poto-Poto · ${ENT.telBZV}<br><b>PNR :</b> Rond-Point Guenin, Z.I. · 06 772 60 72 / 05 015 00 78<br>${ENT.email}</div>
+    <div class="cv-contact"><b>BZV :</b> 04, Rue de Reims, Poto-Poto · ${ENT.telBZV}<br><b>PNR :</b> Rond-Point Guenin, Z.I. · 06 772 60 72 / 05 015 00 78<br>${ENT.email}<div class="cv-rccm">RCCM ${ENT.rccm} · ${ENT.activites}</div></div>
   </div>`;
   document.getElementById('bulletinView').innerHTML=`
   <div class="bul-toolbar">
@@ -3850,13 +3858,16 @@ function alertes(){
   if(vieux.length)a.push({g:1,t:`${vieux.length} intervention(s) non clôturée(s)`,s:'reçue(s) depuis plus de 30 jours',page:'interventions'});
   const att=(DB.demandes||[]).filter(d=>actionsPossibles(d).length);
   if(att.length)a.push({g:0,t:`${att.length} demande(s) à traiter`,s:fmt(somme(att.map(d=>d.montant))),page:'validations'});
+  // le 25 de chaque mois : préparer l'état de besoins de Pointe-Noire (jusqu'à ce que l'état soit arrêté)
+  try{if(new Date().getDate()>=25){const mk=monthKey();if(!etatDe(mk).arrete){const manque=lignesEtat(mk).filter(x=>x.montant==null).length;
+    a.push({g:1,t:'État de besoins de '+monthLabel(mk).toLowerCase()+' — Pointe-Noire',s:'à préparer : loyer, électricité, carburant, budget d’intervention'+(manque?' · '+manque+' montant(s) à saisir':''),page:'etat'});}}}catch(e){}
   return a.sort((x,y)=>x.g-y.g);
 }
 function renderAlertes(){
   const z=document.getElementById('zoneAlertes');if(!z)return;
   if(!direction()){z.innerHTML='';return;}
   const a=alertes();
-  z.innerHTML=a.length?`<div class="card alertes"><div class="alertes-t">🔔 À surveiller <span class="compte">${a.length}</span></div>${a.slice(0,8).map(x=>`<button class="alerte g${x.g}" onclick="showPage('${x.page}')"><b>${esc(x.t)}</b><span>${esc(x.s)}</span></button>`).join('')}${a.length>8?`<button class="alerte" onclick="showPage('direction')"><b>Voir les ${a.length} alertes</b></button>`:''}</div>`:'';
+  z.innerHTML=a.length?`<div class="card alertes"><div class="alertes-t">🔔 À surveiller <span class="compte">${a.length}</span></div>${a.slice(0,8).map(x=>alerteHtml(x)).join('')}${a.length>8?`<button class="alerte" onclick="showPage('direction')"><b>Voir les ${a.length} alertes</b></button>`:''}</div>`:'';
 }
 function renderDirection(){
   const I=DB.interventions||[], ouvertes=x=>['Reçue','En cours'].includes(x.statut);
@@ -3867,7 +3878,7 @@ function renderDirection(){
   const boite=p=>`<div class="org-boite"><b>${esc(empName(p.id))}</b><span>${esc(p.poste||ROLE_LABEL[p.groupe]||'')}${lienDe(p)==='prestataire'?' · prestataire':''}</span></div>`;
   document.getElementById('dirOrg').innerHTML=`<div class="org-tete">${pdg.map(boite).join('')}</div><div class="org-sites">${VILLES.map(v=>{const l=actifs.filter(p=>p.groupe!=='pdg'&&(p.affectation||'Pointe-Noire')===v);return `<div class="org-site"><h4>${v}</h4>${l.map(boite).join('')||'<div class="sub">Aucune personne rattachée</div>'}</div>`;}).join('')}</div>`;
   const a=alertes();
-  document.getElementById('dirAlertes').innerHTML=a.length?a.map(x=>`<button class="alerte g${x.g}" onclick="showPage('${x.page}')"><b>${esc(x.t)}</b><span>${esc(x.s)}</span></button>`).join(''):'<div class="empty">Aucune alerte.</div>';
+  document.getElementById('dirAlertes').innerHTML=a.length?a.map(x=>alerteHtml(x)).join(''):'<div class="empty">Aucune alerte.</div>';
 }
 function renderCorbeille(){
   const l=[...(DB.corbeille||[])].reverse();
@@ -3919,9 +3930,9 @@ const EL_CLE='sb_publishable_v74c0XS_0khld1xqfxpt8Q_BfGQ_H4H';
 const EL_LISTES=['personnel','interventions','besoins','compta','messages','factures','devis','documents','tresorerie',
   'vehiculeEntretiens','charges','piecesCaisse','courrier','clients','prestataires','fournisseurs','commandes',
   'stock','mouvementsStock','conges','avances','vehicules','contrats','decisions'];
-const EL_REGLAGES=['tauxMajoration','lienGroupe','cachetBulletin','budgetInterv'];
+const EL_REGLAGES=['tauxMajoration','lienGroupe','cachetBulletin','budgetInterv','alertesMasquees'];
 // les mises à jour ponctuelles des anciennes versions ne s'appliquent jamais aux données en ligne
-const EL_MARQUES=['ajoutFactureCoraf','ajoutDocs20261128','majPersonnel20261128','majSalaires20261128','majCharges20261128','majEntete20261128','majInternet20261129','majLienGroupe20261129','majBudgetDec20261129','majDocs20261130','majDocs20261130b','majDocs20261130c','majAnalyse20261130','majChauffeur20261130','majBail20261201','majBudget20261202','majImpots20261202','majDispo20261202','majDispo20261202b','majDispo20261202c','majDispo20261202d','majComptaFinale20261208'];
+const EL_MARQUES=['ajoutFactureCoraf','ajoutDocs20261128','majPersonnel20261128','majSalaires20261128','majCharges20261128','majEntete20261128','majInternet20261129','majLienGroupe20261129','majBudgetDec20261129','majDocs20261130','majDocs20261130b','majDocs20261130c','majAnalyse20261130','majChauffeur20261130','majBail20261201','majBudget20261202','majImpots20261202','majDispo20261202','majDispo20261202b','majDispo20261202c','majDispo20261202d','majComptaFinale20261208','majInterv20261209'];
 const elStable=v=>Array.isArray(v)?'['+v.map(elStable).join(',')+']'
   :v&&typeof v==='object'?'{'+Object.keys(v).filter(k=>v[k]!==undefined).sort().map(k=>JSON.stringify(k)+':'+elStable(v[k])).join(',')+'}'
   :JSON.stringify(v===undefined?null:v);
@@ -4276,7 +4287,7 @@ traiter=function(id,action){
 
 <script>
 /* Mise à jour automatique : l'application compare sa version à celle de version.json publié avec elle */
-const GB_VERSION='38';
+const GB_VERSION='41';
 function gbBandeau(v){
   if(document.getElementById('gbMaj'))return;
   const b=document.createElement('div');b.id='gbMaj';
@@ -4413,6 +4424,85 @@ if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))navigator.s
 </style>
 <script>
 (function(){var o=window.showPage;if(typeof o!=='function')return;window.showPage=function(n){var r=o.apply(this,arguments);try{var a=document.querySelector('#tabsBar .tab.active');if(a&&a.scrollIntoView)a.scrollIntoView({inline:'center',block:'nearest'});if(window.innerWidth<=640){var t=document.querySelector('.tabs-wrap');if(t&&window.scrollY>t.offsetTop)window.scrollTo(0,t.offsetTop)}}catch(e){}return r};})();
+</script>
+
+<style id="gbAlertes">
+.alerte-w{display:flex;gap:6px;align-items:stretch;margin-top:6px}
+.alerte-w .alerte{margin-top:0;flex:1 1 auto;width:auto}
+.alerte-x{flex:none;width:42px;border:0;border-radius:8px;background:rgba(0,0,0,.06);color:var(--muted);font-size:18px;cursor:pointer}
+.alerte-x:hover{background:rgba(0,0,0,.14);color:var(--ink)}
+.alerte-reaff{margin-top:10px;background:none;border:0;color:var(--muted);font:inherit;font-size:13.5px;text-decoration:underline;cursor:pointer;padding:6px 2px}
+@media print{.alerte-x,.alerte-reaff{display:none!important}}
+</style>
+<script>
+(function(){
+const brut=alertes, ren=renderAlertes;
+const cle=x=>x.t+'|'+x.s;
+const masq=()=>Array.isArray(DB.alertesMasquees)?DB.alertesMasquees:[];
+window.alertes=function(){return brut().map(x=>(x.k=cle(x),x)).filter(x=>!masq().includes(x.k));};
+window.alerteHtml=function(x){return '<div class="alerte-w"><button class="alerte g'+x.g+'" onclick="showPage(\''+x.page+'\')"><b>'+esc(x.t)+'</b><span>'+esc(x.s)+'</span></button><button type="button" class="alerte-x" title="Masquer cette alerte" aria-label="Masquer cette alerte" data-k="'+esc(x.k||cle(x))+'" onclick="masquerAlerte(this.dataset.k)">✕</button></div>';};
+window.masquerAlerte=function(k){if(!direction())return;const l=masq().slice();if(!l.includes(k))l.push(k);DB.alertesMasquees=l;saveDB();renderAll();};
+window.reafficherAlertes=function(){DB.alertesMasquees=[];saveDB();renderAll();};
+window.renderAlertes=function(){ren();try{const z=document.getElementById('zoneAlertes');if(!z||!direction())return;const n=brut().filter(x=>masq().includes(cle(x))).length;if(n)z.insertAdjacentHTML('beforeend','<button type="button" class="alerte-reaff" onclick="reafficherAlertes()">↺ Réafficher les alertes masquées ('+n+')</button>');}catch(e){}};
+})();
+</script>
+
+<style id="gbBadges">
+.bg-row{display:flex;gap:6mm;justify-content:center;break-inside:avoid;page-break-inside:avoid;margin:0 0 6mm}
+.bg{width:54mm;height:86mm;border-radius:3mm;overflow:hidden;position:relative;background:#fff;border:.25mm solid #cfc9b8;display:flex;flex-direction:column;font-family:'Source Sans 3',sans-serif;color:#1c1c1c;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.bg-top{background:#16211f;color:#fff;padding:3.2mm 3.5mm;display:flex;gap:2.5mm;align-items:center}
+.bg-top .lg{width:11mm;height:11mm;flex:none}.bg-top .lg svg{width:100%;height:100%;display:block}
+.bg-top b{font-family:'Oswald',sans-serif;font-size:4.6mm;letter-spacing:.3mm;line-height:1;display:block}
+.bg-top span{font-size:1.9mm;line-height:1.25;color:#e8e4d8;display:block;margin-top:.6mm}
+.bg-bar{height:1.6mm;background:linear-gradient(90deg,#f07223 0 50%,#1db31d 50% 100%)}
+.bg-photo{width:24mm;height:28mm;margin:4mm auto 2.5mm;border:.3mm dashed #b9b19a;border-radius:2mm;display:flex;align-items:center;justify-content:center;font-family:'Oswald',sans-serif;font-size:9mm;color:#c8c1ab;background:#f6f2e6}
+.bg-nom{font-family:'Oswald',sans-serif;font-size:4.5mm;text-align:center;line-height:1.15;padding:0 3mm;text-transform:uppercase}
+.bg-poste{text-align:center;color:#f07223;font-weight:700;font-size:3mm;margin-top:1mm;padding:0 3mm;line-height:1.2}
+.bg-site{margin:auto 3.5mm 3.5mm;display:flex;justify-content:space-between;align-items:center;font-size:2.4mm}
+.bg-site .st{background:#16211f;color:#fff;border-radius:99mm;padding:1mm 3mm;font-weight:700;letter-spacing:.2mm}
+.bg-site i{font-style:normal;color:#5c574a}
+.bg-dos{padding:5mm 4.5mm;display:flex;flex-direction:column;height:100%;font-size:2.7mm;line-height:1.5;color:#3d392f}
+.bg-dos h4{font-family:'Oswald',sans-serif;font-size:4mm;margin-bottom:1.5mm;color:#16211f}
+.bg-dos .rg{margin-top:auto;font-size:2.3mm;color:#6f6a5c;line-height:1.4}
+.bg-dos .sg{margin-top:3mm;border-top:.25mm solid #9b957f;padding-top:1mm;font-size:2.3mm;text-align:center}
+.cv-rccm{font-size:2.1mm;color:#6f6a5c;margin-top:.8mm;line-height:1.3}
+@media screen{.bg-wrap{padding:6mm 0}}
+</style>
+<script>
+function openBadgeModal(){
+  openModal(`<h3>Badges de service</h3>
+  <p class="hint" style="margin-bottom:14px">Badge au format carte (54 × 86 mm) : recto avec nom, fonction et site, verso avec les coordonnées de la société. Trois badges par page A4, recto et verso côte à côte, à découper et plastifier.</p>
+  <div class="field"><label>Pour qui ?</label><select id="bg_sel">
+    <option value="*">Tout le personnel actif</option>
+    <option value="@Pointe-Noire">Personnel de Pointe-Noire</option>
+    <option value="@Brazzaville">Personnel de Brazzaville</option>
+    ${DB.personnel.filter(p=>p.statut!=='Inactif').map(p=>`<option value="${p.id}">${esc(p.nom)} ${esc(p.prenom||'')} — ${esc(p.poste||'')}</option>`).join('')}
+  </select></div>
+  <div class="modal-actions"><button class="btn" onclick="closeModal()">Annuler</button><button class="btn primary" onclick="const v=document.getElementById('bg_sel').value;closeModal();badgesService(v)">Afficher les badges</button></div>`);
+}
+function badgesService(sel){
+  const actifs=DB.personnel.filter(p=>p.statut!=='Inactif');
+  const l=sel==='*'?actifs:sel[0]==='@'?actifs.filter(p=>(p.affectation||'Pointe-Noire')===sel.slice(1)):actifs.filter(p=>p.id===sel);
+  if(!l.length){alert('Aucune personne à afficher.');return;}
+  const ini=p=>((p.prenom||'').charAt(0)+(p.nom||'').charAt(0)).toUpperCase();
+  const recto=p=>{const site=p.affectation||'Pointe-Noire',n=actifs.indexOf(p)+1;
+    return `<div class="bg"><div class="bg-top"><div class="lg">${logoSVG(40)}</div><div><b>GBEAG</b><span>Groupe de Bâtiment, Équipement, Aménagement Général</span></div></div><div class="bg-bar"></div>
+    <div class="bg-photo">${esc(ini(p))}</div>
+    <div class="bg-nom">${esc(p.nom||'')}<br>${esc(p.prenom||'')}</div>
+    <div class="bg-poste">${esc(p.poste||'')}</div>
+    <div class="bg-site"><span class="st">${esc(site)}</span><i>N° ${String(n).padStart(3,'0')}${lienDe(p)==='prestataire'?' · Prestataire':''}</i></div></div>`;};
+  const verso=`<div class="bg"><div class="bg-bar"></div><div class="bg-dos"><h4>GBEAG</h4>
+    Ce badge est strictement personnel et doit être porté de façon visible sur les chantiers et dans les locaux.<br><br>
+    <b>Pointe-Noire :</b> ${ENT.adrPNR}<br>06 772 60 72 / 05 015 00 78<br>
+    <b>Brazzaville :</b> 04, Rue de Reims, Poto-Poto<br>${ENT.telBZV}<br>${ENT.email}
+    <div class="rg">RCCM ${ENT.rccm}<br>${ENT.activites}</div>
+    <div class="sg">La Direction</div></div></div>`;
+  document.getElementById('bulletinView').innerHTML=`
+  <div class="bul-toolbar"><button class="btn primary" onclick="window.print()">🖶 Imprimer</button><button class="btn" onclick="closeBulletin()">✕ Fermer</button></div>
+  <p class="hint no-print" style="text-align:center;margin-bottom:8px">${l.length} badge(s) — activez « Graphiques d'arrière-plan » dans les options d'impression. La photo se colle dans le cadre.</p>
+  <div class="bg-wrap">${l.map(p=>`<div class="bg-row">${recto(p)}${verso}</div>`).join('')}</div>`;
+  document.body.classList.add('bulletin-open');window.scrollTo(0,0);
+}
 </script>
 
 </body></html>
